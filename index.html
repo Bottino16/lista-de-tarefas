@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lista de Tarefas</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f4f4f9;
+            display: flex;
+            justify-content: center;
+            padding-top: 50px;
+        }
+        .container {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            width: 100%;
+            max-width: 400px;
+        }
+        h1 { text-align: center; color: #333; }
+        .input-group { display: flex; gap: 10px; margin-bottom: 20px; }
+        input[type="text"] { flex: 1; padding: 10px; border: 1px solid #ccc; border-radius: 4px; }
+        button { padding: 10px 15px; border: none; background: #007bff; color: white; border-radius: 4px; cursor: pointer; }
+        button:hover { background: #0056b3; }
+        ul { list-style: none; padding: 0; }
+        li { display: flex; justify-content: space-between; align-items: center; padding: 10px; border-bottom: 1px solid #eee; }
+        li.concluida span { text-decoration: line-through; color: #888; }
+        .acoes { display: flex; gap: 5px; }
+        .btn-concluir { background: #28a745; }
+        .btn-concluir:hover { background: #218838; }
+        .btn-apagar { background: #dc3545; }
+        .btn-apagar:hover { background: #c82333; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Minhas Tarefas</h1>
+    
+    <div class="input-group">
+        <input type="text" id="novaTarefa" placeholder="O que precisas de fazer?">
+        <button onclick="adicionarTarefa()">Adicionar</button>
+    </div>
+
+    <ul id="listaTarefas">
+        </ul>
+</div>
+
+<script>
+    // AQUI ESTÁ O LINK DO TEU BACKEND NA CLOUDFLARE!
+    const API_URL = 'https://backend-tarefas.bottino-encurtador.workers.dev/api/tarefas';
+
+    // 1. Função para LISTAR (Ler do D1)
+    async function carregarTarefas() {
+        const resposta = await fetch(API_URL);
+        const tarefas = await resposta.json();
+        
+        const lista = document.getElementById('listaTarefas');
+        lista.innerHTML = ''; // Limpa a lista antes de desenhar
+
+        tarefas.forEach(tarefa => {
+            const li = document.createElement('li');
+            if (tarefa.concluida === 1) li.classList.add('concluida');
+
+            li.innerHTML = `
+                <span>${tarefa.texto}</span>
+                <div class="acoes">
+                    <button class="btn-concluir" onclick="concluirTarefa(${tarefa.id}, ${tarefa.concluida})">✓</button>
+                    <button class="btn-apagar" onclick="apagarTarefa(${tarefa.id})">✗</button>
+                </div>
+            `;
+            lista.appendChild(li);
+        });
+    }
+
+    // 2. Função para ADICIONAR
+    async function adicionarTarefa() {
+        const input = document.getElementById('novaTarefa');
+        const texto = input.value.trim();
+        if (!texto) return alert("Escreve uma tarefa primeiro!");
+
+        await fetch(API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ texto: texto })
+        });
+        
+        input.value = ''; // Limpa a caixa de texto
+        carregarTarefas(); // Recarrega a lista
+    }
+
+    // 3. Função para CONCLUIR
+    async function concluirTarefa(id, estadoAtual) {
+        // Se estiver 0 vira 1, se estiver 1 vira 0
+        const novoEstado = estadoAtual === 1 ? 0 : 1; 
+        
+        await fetch(API_URL, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: id, concluida: novoEstado })
+        });
+        
+        carregarTarefas();
+    }
+
+    // 4. Função para APAGAR
+    async function apagarTarefa(id) {
+        if (!confirm("Tens a certeza que queres apagar?")) return;
+
+        await fetch(API_URL, {
+            method: 'DELETE',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: id })
+        });
+        
+        carregarTarefas();
+    }
+
+    // Quando a página abre, carrega as tarefas logo de imediato!
+    window.onload = carregarTarefas;
+</script>
+
+</body>
+</html>
